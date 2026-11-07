@@ -16,66 +16,24 @@ interface PrayerTimes {
   Midnight: string;
 }
 
-interface Meta {
-  latitude: number;
-  longitude: number;
-  timezone: string;
-  method: {
-    id: number;
-    name: string;
-  };
-  school: string;
-  offset: {
-    Imsak: number;
-    Fajr: number;
-    Sunrise: number;
-    Dhuhr: number;
-    Asr: number;
-    Sunset: number;
-    Maghrib: number;
-    Isha: number;
-    Midnight: number;
-  };
-}
-
-interface PrayerResponse {
-  code: number;
-  status: string;
+interface UmmahPrayerResponse {
+  success: boolean;
+  service: string;
   data: {
-    timings: PrayerTimes;
-    date: {
-      readable: string;
-      timestamp: string;
-      gregorian: {
-        date: string;
-        format: string;
-        day: string;
-        weekday: {
-          en: string;
-        };
-        month: {
-          number: number;
-          en: string;
-        };
-        year: string;
-      };
-      hijri: {
-        date: string;
-        format: string;
-        day: string;
-        weekday: {
-          en: string;
-          ar: string;
-        };
-        month: {
-          number: number;
-          en: string;
-          ar: string;
-        };
-        year: string;
-      };
+    date: string; // "YYYY-MM-DD"
+    timezone: string;
+    location: { latitude: number; longitude: number };
+    calculation_method: string;
+    madhab: string;
+    prayer_times: {
+      imsak: string;
+      fajr: string;
+      sunrise: string;
+      dhuhr: string;
+      asr: string;
+      maghrib: string;
+      isha: string;
     };
-    meta: Meta;
   };
 }
 
@@ -86,6 +44,33 @@ interface UsePrayerTimesReturn {
   date: string | null;
   timeZone: string | null;
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// "2026-11-07" -> "07 Nov 2026" (format the UI expects)
+const toReadableDate = (isoDate: string) => {
+  const [year, month, day] = isoDate.split("-");
+  return `${day} ${MONTHS[Number(month) - 1]} ${year}`;
+};
+
+const toMinutes = (time: string) => {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+};
+
+const fromMinutes = (total: number) => {
+  const normalized = ((total % 1440) + 1440) % 1440;
+  const h = Math.floor(normalized / 60);
+  const m = normalized % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+};
+
+// Islamic midnight: halfway between sunset (Maghrib) and next Fajr
+const computeMidnight = (maghrib: string, fajr: string) => {
+  const sunset = toMinutes(maghrib);
+  const nextFajr = toMinutes(fajr) + 1440;
+  return fromMinutes(Math.round(sunset + (nextFajr - sunset) / 2));
+};
 
 export function usePrayerTimes(
   latitude: number | null,
@@ -106,27 +91,30 @@ export function usePrayerTimes(
     const fetchPrayerTimes = async () => {
       try {
         setLoading(true);
-        const today = new Date();
-        const dateString = `${String(today.getDate()).padStart(2, "0")}-${String(
-          today.getMonth() + 1
-        ).padStart(2, "0")}-${today.getFullYear()}`;
 
-        const response = await axios.get<PrayerResponse>(
-          `https://api.aladhan.com/v1/timings/${dateString}`,
-          {
-            params: {
-              latitude,
-              longitude,
-              method: 1,
-            },
-          }
+        const response = await axios.get<UmmahPrayerResponse>(
+          "https://ummahapi.com/api/prayer-times",
+          { params: { lat: latitude, lng: longitude } }
         );
 
-        if (response.data.code === 200) {
-          setPrayerTimes(response.data.data.timings);
-          setDate(response.data.data.date.readable);
-          setTimeZone(response.data.data.meta.timezone);
+        if (response.data.success) {
+          const { prayer_times: t, date: isoDate, timezone } = response.data.data;
+          setPrayerTimes({
+            Imsak: t.imsak,
+            Fajr: t.fajr,
+            Sunrise: t.sunrise,
+            Dhuhr: t.dhuhr,
+            Asr: t.asr,
+            Sunset: t.maghrib,
+            Maghrib: t.maghrib,
+            Isha: t.isha,
+            Midnight: computeMidnight(t.maghrib, t.fajr),
+          });
+          setDate(toReadableDate(isoDate));
+          setTimeZone(timezone);
           setError(null);
+        } else {
+          setError("Failed to fetch prayer times");
         }
       } catch (err) {
         setError("Failed to fetch prayer times");
