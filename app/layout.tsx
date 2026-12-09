@@ -1,8 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { TopNav } from "@/components/TopNav";
 import { Footer } from "@/components/Footer";
 import { QuranPlayerProvider } from "@/components/QuranPlayerContext";
+import { PwaManager } from "@/components/pwa/pwa-manager";
 
 const siteTitle = "Taqwah (তাকওয়া) - নামাজের সময়সূচি, আল-কুরআন অডিও, সহীহ হাদিস ও দোয়া";
 const siteDescription =
@@ -147,6 +148,7 @@ const seoKeywords = [
 ];
 
 export const metadata: Metadata = {
+  appleWebApp: { capable: true, title: "Taqwah", statusBarStyle: "default" },
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://taqwah.bdfamily.net"),
   title: {
     default: siteTitle,
@@ -254,6 +256,13 @@ const jsonLdWebApplication = {
   ],
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#059669",
+};
+
 export default function RootLayout({
   children,
 }: {
@@ -283,6 +292,7 @@ export default function RootLayout({
           {children}
           <Footer />
         </QuranPlayerProvider>
+        <PwaManager appName="Taqwah" themeColor="#059669" />
       </body>
     </html>
   );

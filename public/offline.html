@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#059669">
+<title>Offline · Taqwah</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{display:flex;flex-direction:column;min-height:100svh;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+    background:#f8fafc;color:#0f172a;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;text-align:center}
+  main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  img{width:64px;height:64px;border-radius:16px;margin-bottom:24px}
+  h1{margin:0;font-size:20px;font-weight:650;letter-spacing:-.01em}
+  p{margin:8px auto 0;max-width:22rem;color:#64748b;font-size:14px}
+  .en{margin-top:14px;font-size:13px}
+  .actions{width:100%;max-width:22rem;margin:0 auto;display:grid;gap:8px}
+  button,a{display:flex;align-items:center;justify-content:center;height:46px;border-radius:10px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+  button{border:0;background:#059669;color:#ffffff}
+  a{border:1px solid #e2e8f0;background:#fff;color:#0f172a}
+  button:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <img src="/icons/icon-192.png" alt="Taqwah">
+  <h1>আপনি অফলাইনে আছেন · You're offline</h1>
+  <p>এই পেজটি এখনো এই ডিভাইসে সেভ করা নেই। ইন্টারনেট ফিরলে নিজে থেকেই আবার লোড হবে।</p>
+  <p class="en">This page isn't saved on this device yet. It reloads by itself when you're back online.</p>
+</main>
+<div class="actions">
+  <button type="button" onclick="location.reload()">আবার চেষ্টা করুন · Try again</button>
+  <a href="/">হোম পেজ · Home</a>
+</div>
+<script>addEventListener('online', function () { location.reload(); });</script>
+</body>
+</html>
