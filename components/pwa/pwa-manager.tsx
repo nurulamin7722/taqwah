@@ -8,8 +8,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
  *
  * How updates are found: every build gets its own NEXT_PUBLIC_BUILD_ID (next.config). The open
  * page asks /api/app-version which build the server runs; when it differs, the new service
- * worker is downloaded and the update card appears. If nobody has tapped or typed since the page
- * loaded, it switches silently instead.
+ * worker is downloaded and the update card appears. It never reloads on its own: a reload would
+ * cut off Quran audio that is playing. "Later" hides the card for that version until the next
+ * deploy, and a reload that did not bring the new build is not retried (no reload loops).
  *
  * Self-contained on purpose (no UI library, own scoped CSS), so it looks the same on every page.
  */
@@ -21,6 +22,10 @@ const VERSION_URL = '/api/app-version';
 const POLL_MS = 10 * 60 * 1000;
 const SNOOZE_KEY = 'pwa.install.snoozed';
 const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
+/** Version the person chose "Later" for: not offered again until a newer one appears. */
+const DISMISSED_KEY = 'pwa.update.dismissed';
+/** Version we last reloaded to get. If we are still on old code after that, do not ask again. */
+const ATTEMPT_KEY = 'pwa.update.attempted';
 const swUrl = (id: string) => `/sw.js?v=${encodeURIComponent(id)}`;
 
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
@@ -70,10 +75,12 @@ export function PwaManager({ appName, themeColor, themeText = '#fff' }: { appNam
   const [iosSteps, setIosSteps] = useState(false);
   const reg = useRef<ServiceWorkerRegistration | null>(null);
   const applying = useRef(false);
-  const touched = useRef(false);
+  /** Build id the server reports, once a check has found one newer than ours. */
+  const target = useRef<string | null>(null);
 
   const applyUpdate = useCallback(() => {
     applying.current = true;
+    if (target.current) store(sessionStorage, ATTEMPT_KEY, target.current);
     setUpdating(true);
     const waiting = reg.current?.waiting;
     if (!waiting) return window.location.reload();
@@ -82,21 +89,16 @@ export function PwaManager({ appName, themeColor, themeText = '#fff' }: { appNam
     window.setTimeout(() => window.location.reload(), 4000);
   }, []);
 
-  /** New version ready: switch silently if the person has not started using the page, else ask. */
+  /** New version ready: ask, unless the person already said "Later" to it or we already tried it. */
   const announce = useCallback(() => {
-    if (!touched.current) applyUpdate();
-    else setUpdateReady(true);
-  }, [applyUpdate]);
+    const id = target.current;
+    if (id && (read(localStorage, DISMISSED_KEY) === id || read(sessionStorage, ATTEMPT_KEY) === id)) return;
+    setUpdateReady(true);
+  }, []);
 
-  useEffect(() => {
-    const mark = () => {
-      touched.current = true;
-      window.removeEventListener('keydown', mark, true);
-      window.removeEventListener('pointerdown', mark, true);
-    };
-    window.addEventListener('keydown', mark, true);
-    window.addEventListener('pointerdown', mark, true);
-    return mark;
+  const dismissUpdate = useCallback(() => {
+    if (target.current) store(localStorage, DISMISSED_KEY, target.current);
+    setUpdateLater(true);
   }, []);
 
   // Register the service worker and follow its updates.
@@ -107,12 +109,30 @@ export function PwaManager({ appName, themeColor, themeText = '#fff' }: { appNam
       void navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => void r.unregister()));
       return;
     }
-    const hadController = Boolean(navigator.serviceWorker.controller);
     const onControllerChange = () => {
-      if (applying.current) window.location.reload();
-      else if (hadController) setUpdateReady(true); // another tab updated; this one runs old code
+      if (applying.current) return window.location.reload();
+      // Another tab switched to a newer worker: only this page's code is old if the builds differ.
+      const id = versionOf(navigator.serviceWorker.controller);
+      if (id && id !== BUILD_ID) {
+        target.current = id;
+        announce();
+      }
     };
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+
+    /** A worker finished installing and waits for the old one to step aside. */
+    const onWaiting = (sw: ServiceWorker) => {
+      if (!navigator.serviceWorker.controller) return;
+      const id = versionOf(sw);
+      if (id === BUILD_ID) {
+        // This page already runs that build (loaded fresh from the network after a deploy); only
+        // the worker was behind. Switch it quietly: no prompt, no reload.
+        sw.postMessage({ type: 'SKIP_WAITING' });
+      } else {
+        if (id) target.current = id;
+        announce();
+      }
+    };
 
     let cancelled = false;
     navigator.serviceWorker
@@ -120,11 +140,11 @@ export function PwaManager({ appName, themeColor, themeText = '#fff' }: { appNam
       .then((r) => {
         if (cancelled) return;
         reg.current = r;
-        if (r.waiting && navigator.serviceWorker.controller) announce();
+        if (r.waiting) onWaiting(r.waiting);
         r.addEventListener('updatefound', () => {
           const next = r.installing;
           next?.addEventListener('statechange', () => {
-            if (next.state === 'installed' && navigator.serviceWorker.controller) announce();
+            if (next.state === 'installed') onWaiting(next);
           });
         });
       })
@@ -146,10 +166,11 @@ export function PwaManager({ appName, themeColor, themeText = '#fff' }: { appNam
         if (!res.ok) return;
         const { buildId } = (await res.json()) as { buildId?: string };
         if (!buildId || buildId === BUILD_ID) return;
+        target.current = buildId;
         if (reg.current) {
           // Pointing the registration at the new URL downloads the new worker ("updatefound").
           await navigator.serviceWorker.register(swUrl(buildId), { scope: '/', updateViaCache: 'none' });
-          if (reg.current.waiting) announce();
+          if (reg.current.waiting && versionOf(reg.current.waiting) === buildId) announce();
         } else announce();
       } catch {
         /* offline or server restarting: try again later */
@@ -241,7 +262,7 @@ export function PwaManager({ appName, themeColor, themeText = '#fff' }: { appNam
             </div>
           </div>
           <div className="pwa-actions">
-            <button type="button" className="pwa-btn" onClick={() => setUpdateLater(true)} disabled={updating}>
+            <button type="button" className="pwa-btn" onClick={dismissUpdate} disabled={updating}>
               {t.later}
             </button>
             <button type="button" className="pwa-btn pwa-btn--primary" style={accent} onClick={applyUpdate} disabled={updating}>
@@ -283,6 +304,32 @@ export function PwaManager({ appName, themeColor, themeText = '#fff' }: { appNam
       )}
     </>
   );
+}
+
+/** Build id a worker was registered for (the ?v= of its script URL). */
+function versionOf(sw: ServiceWorker | null | undefined): string | null {
+  if (!sw) return null;
+  try {
+    return new URL(sw.scriptURL).searchParams.get('v');
+  } catch {
+    return null;
+  }
+}
+
+function read(storage: Storage, key: string): string | null {
+  try {
+    return storage.getItem(key);
+  } catch {
+    return null; // storage blocked
+  }
+}
+
+function store(storage: Storage, key: string, value: string) {
+  try {
+    storage.setItem(key, value);
+  } catch {
+    /* storage blocked */
+  }
 }
 
 function subscribeOnline(cb: () => void) {
