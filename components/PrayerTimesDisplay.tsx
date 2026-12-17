@@ -4,7 +4,7 @@ import { getDhakaNow, getDhakaDayOfYear } from "@/utils/dhakaTime";
 
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
-import { formatTime, getNextPrayer } from "@/utils/prayerUtils";
+import { formatTime, getNextPrayer, JAMAAT_TIMES } from "@/utils/prayerUtils";
 
 interface PrayerTimes {
   [key: string]: string;
@@ -370,6 +370,15 @@ export function PrayerTimesDisplay({
               {prayerBengaliNames[nextPrayer.prayer.name]}
             </span>
           </h2>
+          {JAMAAT_TIMES[nextPrayer.prayer.name] && (() => {
+            const [h, m] = JAMAAT_TIMES[nextPrayer.prayer.name]!.split(":").map(Number);
+            const label = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+            return (
+              <p className="mt-2 text-sm font-semibold text-emerald-700">
+                জামাত: {toBengaliDigits(label)}
+              </p>
+            );
+          })()}
         </div>
 
         {/* Countdown Timer with Modern Digital Glass Tiles */}

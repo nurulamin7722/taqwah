@@ -1,5 +1,10 @@
 import { getDhakaNow } from "@/utils/dhakaTime";
 
+/** Congregation (jamaat) times, "HH:MM" in Bangladesh time. Edit here to change. */
+export const JAMAAT_TIMES: Partial<Record<string, string>> = {
+  Dhuhr: "13:15",
+};
+
 interface Prayer {
   name: string;
   time: string;

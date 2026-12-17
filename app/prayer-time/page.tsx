@@ -5,6 +5,7 @@ import { getDhakaNow } from "@/utils/dhakaTime";
 import { useEffect, useState } from "react";
 import { usePrayerTimes } from "@/hooks/usePrayerTimes";
 import { ErrorDisplay } from "@/components/LoadingError";
+import { JAMAAT_TIMES } from "@/utils/prayerUtils";
 
 // Hardcoded Bangladesh location (Dhaka)
 const BANGLADESH_COORDINATES = {
@@ -294,13 +295,19 @@ export default function NamazerSomoyPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col items-end">
                   <p className="text-base sm:text-xl font-bold font-mono text-slate-900">
                     {toBengaliDigits(formatTimeParts(prayerTimes[prayerKey]).time)}
                     <span className="ml-1.5 text-[11px] font-sans font-medium text-slate-500">
                       {formatTimeParts(prayerTimes[prayerKey]).period}
                     </span>
                   </p>
+                  {JAMAAT_TIMES[prayerKey] && (
+                    <p className="mt-0.5 text-xs font-semibold text-emerald-700">
+                      জামাত {toBengaliDigits(formatTimeParts(JAMAAT_TIMES[prayerKey]!).time)}{" "}
+                      {formatTimeParts(JAMAAT_TIMES[prayerKey]!).period}
+                    </p>
+                  )}
                 </div>
               </div>
             );
