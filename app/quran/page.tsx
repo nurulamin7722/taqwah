@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { ErrorDisplay } from "@/components/LoadingError";
 import { useQuranPlayer } from "@/components/QuranPlayerContext";
+import { surahBengaliNames } from "@/utils/surahBengaliNames";
 
 interface SurahInfo {
   number: number;
@@ -17,138 +19,54 @@ interface SurahResponse {
   data: SurahInfo[];
 }
 
-const surahBengaliNames: Record<number, string> = {
-  1: "ফাতিহা",
-  2: "বাকারা",
-  3: "আলে ইমরান",
-  4: "নিসা",
-  5: "মায়েদা",
-  6: "আনআম",
-  7: "আরাফ",
-  8: "আনফাল",
-  9: "তাওবা",
-  10: "ইউনুস",
-  11: "হুদ",
-  12: "ইউসুফ",
-  13: "রাদ",
-  14: "ইবরাহিম",
-  15: "হিজর",
-  16: "নাহল",
-  17: "ইসরা",
-  18: "কাহফ",
-  19: "মরিয়াম",
-  20: "তাহা",
-  21: "আম্বিয়া",
-  22: "হাজ",
-  23: "মুমিনুন",
-  24: "নুর",
-  25: "ফুরকান",
-  26: "শুয়ারা",
-  27: "নামল",
-  28: "কাসাস",
-  29: "আনকাবুত",
-  30: "রুম",
-  31: "লুকমান",
-  32: "সাজদা",
-  33: "আহজাব",
-  34: "সাবা",
-  35: "ফাতির",
-  36: "ইয়াসিন",
-  37: "সাফফাত",
-  38: "সাদ",
-  39: "জুমার",
-  40: "গাফির",
-  41: "ফুসসিলাত",
-  42: "শুরা",
-  43: "জুখরুফ",
-  44: "দুখান",
-  45: "জাসিয়া",
-  46: "আহকাফ",
-  47: "মুহাম্মাদ",
-  48: "ফাতহ",
-  49: "হুজুরাত",
-  50: "কাফ",
-  51: "জারিয়াত",
-  52: "তুর",
-  53: "নাজম",
-  54: "কামার",
-  55: "রহমান",
-  56: "ওয়াকিয়া",
-  57: "হাদিদ",
-  58: "মুজাদালা",
-  59: "হাশর",
-  60: "মুমতাহিনা",
-  61: "সাফ",
-  62: "জুমুআ",
-  63: "মুনাফিকুন",
-  64: "তাগাবুন",
-  65: "তালাক",
-  66: "তাহরিম",
-  67: "মুলক",
-  68: "কলম",
-  69: "হাক্কা",
-  70: "মাআরিজ",
-  71: "নুহ",
-  72: "জিন",
-  73: "মুজাম্মিল",
-  74: "মুদ্দাস্সির",
-  75: "কিয়ামা",
-  76: "আদ-দাহর",
-  77: "মুরসালাত",
-  78: "নাবা",
-  79: "নাজিআত",
-  80: "আবাসা",
-  81: "তাকউইর",
-  82: "ইনফিতার",
-  83: "মুতাফ্‌ফিফিন",
-  84: "ইনশিকাক",
-  85: "বুরুজ",
-  86: "তারিক",
-  87: "আ'লা",
-  88: "গাশিয়া",
-  89: "ফাজর",
-  90: "বালাদ",
-  91: "শামস",
-  92: "লাইল",
-  93: "দুহা",
-  94: "ইনশিরাহ",
-  95: "তিন",
-  96: "আলাক",
-  97: "কদর",
-  98: "বাইয়িনা",
-  99: "জিলজাল",
-  100: "আদিয়াত",
-  101: "আল-কারিয়া",
-  102: "আত-তাকাসুর",
-  103: "আল-আসর",
-  104: "আল-হুমাজা",
-  105: "আল-ফিল",
-  106: "কুরাইশ",
-  107: "আল-মাউন",
-  108: "আল-কাউসার",
-  109: "আল-কাফিরুন",
-  110: "আন-নাসর",
-  111: "আল-লাহাব",
-  112: "আল-ইখলাস",
-  113: "আল-ফালাক",
-  114: "আন-নাস",
-};
+type Filter = "all" | "Meccan" | "Medinan";
+
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "সকল" },
+  { id: "Meccan", label: "মাক্কী" },
+  { id: "Medinan", label: "মাদানী" },
+];
+
+const PlayIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 translate-x-[1px]">
+    <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z" />
+  </svg>
+);
+
+const PauseIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+    <rect x="6" y="5" width="4" height="14" rx="1" />
+    <rect x="14" y="5" width="4" height="14" rx="1" />
+  </svg>
+);
+
+const SearchIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4">
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </svg>
+);
 
 export default function QuranPage() {
   const [surahs, setSurahs] = useState<SurahInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const { currentSurah, playSurah, isPlaying, setSurahs: setContextSurahs } = useQuranPlayer();
+  const [filter, setFilter] = useState<Filter>("all");
+  const {
+    currentSurah,
+    isPlaying,
+    isLoading: audioLoading,
+    playOrToggle,
+    setSurahs: setContextSurahs,
+  } = useQuranPlayer();
 
   useEffect(() => {
     const fetchSurahs = async () => {
       try {
         setLoading(true);
         const response = await fetch("https://api.alquran.cloud/v1/surah");
-        if (!response.ok) {
-          throw new Error("Failed to load surah list");
-        }
+        if (!response.ok) throw new Error("Failed to load surah list");
         const data = (await response.json()) as SurahResponse;
         setSurahs(data.data);
         setContextSurahs(data.data);
@@ -160,146 +78,168 @@ export default function QuranPage() {
         setLoading(false);
       }
     };
-
     fetchSurahs();
   }, [setContextSurahs]);
 
-  const filteredSurahs = surahs.filter((surah) => {
-    const query = searchQuery.toLowerCase();
-    return (
-      surah.englishName.toLowerCase().includes(query) ||
-      surahBengaliNames[surah.number]?.toLowerCase().includes(query) ||
-      surah.name.toLowerCase().includes(query) ||
-      surah.number.toString().includes(query)
-    );
-  });
+  const filteredSurahs = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return surahs.filter((surah) => {
+      if (filter !== "all" && surah.revelationType !== filter) return false;
+      if (!query) return true;
+      return (
+        surah.englishName.toLowerCase().includes(query) ||
+        surah.englishNameTranslation.toLowerCase().includes(query) ||
+        surahBengaliNames[surah.number]?.includes(query) ||
+        surah.name.includes(query) ||
+        surah.number.toString() === query
+      );
+    });
+  }, [surahs, searchQuery, filter]);
 
-  if (error) {
-    return <ErrorDisplay error={error} />;
-  }
+  if (error) return <ErrorDisplay error={error} />;
 
   return (
-    <main className="min-h-screen bg-white px-3 sm:px-6 py-8 sm:py-12">
+    <main className="min-h-screen px-3 pb-40 pt-8 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-5xl">
-        <div className="glass-card rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-8 shadow-xl bg-white relative overflow-hidden">
-          {/* Ambient Light */}
-          <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-40 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1 text-xs font-semibold text-emerald-700 mb-2">
-                <span>📖 আল-কুরআনুল কারীম</span>
-              </div>
-              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
-                সকল সূরা
-              </h1>
-              <p className="mt-1 text-xs sm:text-sm text-slate-500">
-                আরবি অডিও তিলাওয়াত ও ১১৪টি সূরার তালিকা
-              </p>
-            </div>
+        {/* Header */}
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-emerald-700">আল-কুরআনুল কারীম</p>
+            <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+              সূরা তালিকা ও তিলাওয়াত
+            </h1>
+            <p className="mt-2 text-sm text-slate-500">
+              ১১৪টি সূরা · কারী মিশারী রাশিদ আল-আফাসি
+            </p>
           </div>
+          <Link
+            href="/quran/bengali"
+            className="inline-flex items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
+          >
+            বাংলা অনুবাদসহ পড়ুন →
+          </Link>
+        </header>
 
-          {/* Luxury Search Input */}
-          <div className="mt-5 sm:mt-7 relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-              🔍
-            </div>
-            <input
-              type="text"
-              placeholder="সূরার নাম (বাংলা বা ইংরেজি) অথবা নম্বর দিয়ে সার্চ করুন..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl sm:rounded-2xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 sm:py-3.5 text-sm sm:text-base text-slate-900 placeholder-slate-400 focus:bg-white focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all shadow-xs"
-            />
-          </div>
-
-          {/* Results Count */}
-          {!loading && (
-            <div className="mt-3 sm:mt-4 flex items-center justify-between text-xs text-slate-500">
-              <p>
-                প্রদর্শিত সূরা: <span className="text-emerald-700 font-bold">{filteredSurahs.length}</span> টি {searchQuery && `(মোট ${surahs.length} টির মধ্যে)`}
-              </p>
-            </div>
-          )}
-
-          {loading ? (
-            <div className="mt-6 sm:mt-8 grid grid-cols-1 gap-3 sm:gap-4">
-              {Array.from({ length: 8 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="h-16 rounded-2xl border border-slate-200 bg-slate-100 animate-pulse"
-                />
+        {/* Toolbar */}
+        <div className="sticky top-14 sm:top-16 z-30 -mx-3 mt-6 border-b border-slate-100 bg-white/90 px-3 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <label className="relative flex-1">
+              <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">
+                <SearchIcon />
+              </span>
+              <input
+                type="search"
+                placeholder="সূরার নাম বা নম্বর লিখুন…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 transition focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+            </label>
+            <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setFilter(f.id)}
+                  className={`flex-1 rounded-lg px-4 py-1.5 text-sm font-medium transition sm:flex-none ${
+                    filter === f.id
+                      ? "bg-white text-emerald-800 shadow-sm"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {f.label}
+                </button>
               ))}
             </div>
-          ) : filteredSurahs.length === 0 ? (
-            <div className="mt-8 text-center py-16 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
-              <p className="text-3xl mb-2">🔍</p>
-              <p className="text-slate-800 font-medium">কোনো সূরা খুঁজে পাওয়া যায়নি</p>
-              <p className="text-xs text-slate-500 mt-1">অনুগ্রহ করে সঠিক নাম বা সূরা নম্বর দিয়ে আবার চেষ্টা করুন</p>
-            </div>
-          ) : (
-            <div className="mt-6 sm:mt-8 grid grid-cols-1 gap-3 sm:gap-3.5">
-              {filteredSurahs.map((surah) => {
-                const isCurrent = currentSurah?.number === surah.number;
-                return (
-                  <div
-                    key={surah.number}
-                    onClick={() => playSurah(surah)}
-                    className={`flex w-full items-center gap-3 sm:gap-4 rounded-xl sm:rounded-2xl border px-3.5 sm:px-5 py-3 sm:py-4 text-left transition-all duration-200 cursor-pointer flex-wrap sm:flex-nowrap ${
-                      isCurrent
-                        ? "border-emerald-500 bg-emerald-50/70 shadow-md shadow-emerald-500/10"
-                        : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60 shadow-2xs"
-                    }`}
-                  >
-                    {/* Surah Number */}
-                    <div className="flex flex-col items-center justify-center rounded-xl bg-slate-100 border border-slate-200 px-2.5 py-1.5 min-w-[42px] sm:min-w-[48px]">
-                      <p className="text-[9px] text-slate-500 uppercase font-semibold">নং</p>
-                      <p className="text-xs sm:text-sm font-bold text-slate-900 font-mono">
-                        {surah.number}
-                      </p>
-                    </div>
-
-                    {/* Middle content */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm sm:text-base font-bold text-slate-900 truncate">
-                          {surah.englishName}
-                        </p>
-                        <span className="text-xs text-emerald-700 font-bold">
-                          • {surahBengaliNames[surah.number] || surah.name}
-                        </span>
-                      </div>
-                      <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate">
-                        {surah.englishNameTranslation} · <span className="text-slate-700 font-medium">{surah.revelationType === 'Meccan' ? 'মাক্কী' : 'মাদানী'}</span> · {surah.numberOfAyahs} আয়াত
-                      </p>
-                    </div>
-
-                    {/* Arabic name and Play button */}
-                    <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
-                      <p className="text-sm sm:text-xl font-bold text-emerald-800 text-right hidden sm:block font-serif">
-                        {surah.name}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          playSurah(surah);
-                        }}
-                        className={`flex items-center justify-center h-9 w-9 sm:h-10 sm:w-10 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs ${
-                          isCurrent && isPlaying
-                            ? "bg-red-500 hover:bg-red-600 text-white shadow-red-500/20"
-                            : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20 hover:scale-105"
-                        }`}
-                      >
-                        {isCurrent && isPlaying ? "⏸" : "▶"}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+          </div>
+          {!loading && (
+            <p className="mt-2 text-xs text-slate-500">
+              {filteredSurahs.length}টি সূরা
+              {filteredSurahs.length !== surahs.length && ` (মোট ${surahs.length})`}
+            </p>
           )}
         </div>
+
+        {/* List */}
+        {loading ? (
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+            {Array.from({ length: 10 }).map((_, i) => (
+              <div key={i} className="h-[76px] animate-pulse rounded-2xl bg-slate-100" />
+            ))}
+          </div>
+        ) : filteredSurahs.length === 0 ? (
+          <div className="mt-6 rounded-2xl border border-dashed border-slate-200 py-16 text-center">
+            <p className="font-medium text-slate-800">কোনো সূরা পাওয়া যায়নি</p>
+            <p className="mt-1 text-sm text-slate-500">অন্য নাম বা নম্বর দিয়ে চেষ্টা করুন</p>
+          </div>
+        ) : (
+          <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+            {filteredSurahs.map((surah) => {
+              const isCurrent = currentSurah?.number === surah.number;
+              const active = isCurrent && isPlaying;
+              const buffering = isCurrent && audioLoading && !isPlaying;
+              return (
+                <li
+                  key={surah.number}
+                  className={`group flex items-center gap-3 rounded-2xl border bg-white p-3 transition sm:gap-4 sm:p-4 ${
+                    isCurrent
+                      ? "border-emerald-500 ring-1 ring-emerald-500/30"
+                      : "border-slate-200 hover:border-slate-300 hover:shadow-sm"
+                  }`}
+                >
+                  <span
+                    className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl font-mono text-sm font-bold ${
+                      isCurrent ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {surah.number}
+                  </span>
+
+                  <Link
+                    href={`/quran/bengali?surah=${surah.number}`}
+                    className="min-w-0 flex-1"
+                    title="বাংলা অনুবাদসহ পড়ুন"
+                  >
+                    <p className="truncate font-semibold text-slate-900 group-hover:text-emerald-800">
+                      {surahBengaliNames[surah.number] || surah.englishName}
+                      <span className="ml-2 text-xs font-normal text-slate-400">
+                        {surah.englishName}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                      {surah.revelationType === "Meccan" ? "মাক্কী" : "মাদানী"} ·{" "}
+                      {surah.numberOfAyahs} আয়াত · {surah.englishNameTranslation}
+                    </p>
+                  </Link>
+
+                  <p className="hidden flex-shrink-0 font-serif text-xl font-bold text-emerald-800 sm:block">
+                    {surah.name}
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => playOrToggle(surah)}
+                    aria-label={active ? "বিরতি" : "শুনুন"}
+                    title={active ? "বিরতি" : "শুনুন"}
+                    className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
+                      isCurrent
+                        ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                        : "border border-slate-200 text-emerald-700 hover:border-emerald-600 hover:bg-emerald-600 hover:text-white"
+                    }`}
+                  >
+                    {buffering ? (
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                    ) : active ? (
+                      <PauseIcon />
+                    ) : (
+                      <PlayIcon />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
     </main>
   );
