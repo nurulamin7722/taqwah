@@ -148,9 +148,6 @@ export default function NamazerSomoyPage() {
     );
   }
 
-  const circleRadius = 120;
-  const circumference = 2 * Math.PI * circleRadius;
-  const dashOffset = circumference * (1 - Math.min(Math.max(progress, 0), 1));
 
   return (
     <main className="min-h-screen bg-white px-3 sm:px-6 py-8 sm:py-12">
@@ -173,71 +170,89 @@ export default function NamazerSomoyPage() {
           {/* Ambient Light */}
           <div className="absolute -top-28 left-1/2 -translate-x-1/2 w-80 h-40 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
-          <div className="flex flex-col items-center justify-center">
-            <div className="relative flex items-center justify-center">
-              <svg viewBox="0 0 200 200" className="w-44 sm:w-64 drop-shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-                <defs>
-                  <linearGradient id="timerGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#059669" />
-                    <stop offset="50%" stopColor="#10b981" />
-                    <stop offset="100%" stopColor="#34d399" />
-                  </linearGradient>
-                </defs>
-                <circle
-                  cx="100"
-                  cy="100"
-                  r="70"
-                  stroke="#e2e8f0"
-                  strokeWidth="6"
-                  fill="none"
-                />
-                <circle
-                  cx="100"
-                  cy="100"
-                  r="70"
-                  stroke="url(#timerGradient)"
-                  strokeWidth="7"
-                  fill="none"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={dashOffset}
-                  strokeLinecap="round"
-                  transform="rotate(-90 100 100)"
-                />
-              </svg>
-              <div className="absolute flex flex-col items-center text-center">
-                <span className="text-[9px] sm:text-[11px] font-bold tracking-[0.2em] text-emerald-700 uppercase">
-                  UPCOMING
-                </span>
-                <h2 className="mt-0.5 sm:mt-1 text-xl sm:text-3xl font-extrabold text-slate-900">
-                  {prayerBengaliNames[nextPrayer]}
-                </h2>
+          {(() => {
+            const nextIdx = prayerOrder.indexOf(nextPrayer);
+            const prevKey = prayerOrder[(nextIdx - 1 + prayerOrder.length) % prayerOrder.length];
+            const nextT = formatTimeParts(prayerTimes[nextPrayer]);
+            const prevT = formatTimeParts(prayerTimes[prevKey]);
+            const jamaat = JAMAAT_TIMES[nextPrayer];
+            const pct = Math.round(Math.min(Math.max(progress, 0), 1) * 100);
+            const units = [
+              { value: countdown.hours, label: "ঘণ্টা" },
+              { value: countdown.minutes, label: "মিনিট" },
+              { value: countdown.seconds, label: "সেকেন্ড" },
+            ];
+            return (
+              <div className="relative">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-semibold text-emerald-700">পরবর্তী নামাজ</p>
+                    <h2 className="mt-1 text-3xl sm:text-4xl font-extrabold text-slate-900">
+                      {prayerBengaliNames[nextPrayer]}
+                    </h2>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs text-slate-500">ওয়াক্ত শুরু</p>
+                    <p className="mt-1 text-xl sm:text-2xl font-bold text-slate-900 font-mono">
+                      {toBengaliDigits(nextT.time)}
+                      <span className="ml-1 text-xs font-sans font-medium text-slate-500">{nextT.period}</span>
+                    </p>
+                    {jamaat && (
+                      <p className="text-xs font-semibold text-emerald-700">
+                        জামাত {toBengaliDigits(formatTimeParts(jamaat).time)} {formatTimeParts(jamaat).period}
+                      </p>
+                    )}
+                  </div>
+                </div>
 
-                {/* Countdown In Gauge */}
-                <div className="mt-2 sm:mt-3 flex items-center gap-1 text-center font-mono">
-                  <div className="rounded-lg bg-slate-50 border border-slate-200 px-1.5 py-0.5 shadow-xs">
-                    <p className="text-xs sm:text-base font-bold text-slate-900">
-                      {toBengaliDigits(String(countdown.hours).padStart(2, "0"))}
-                    </p>
+                <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+                  {units.map((u, i) => (
+                    <div
+                      key={u.label}
+                      className={`rounded-2xl border py-3 sm:py-4 text-center ${
+                        i === 2 ? "border-emerald-200 bg-emerald-50" : "border-slate-200 bg-slate-50"
+                      }`}
+                    >
+                      <p
+                        className={`text-3xl sm:text-5xl font-extrabold font-mono tabular-nums ${
+                          i === 2 ? "text-emerald-700" : "text-slate-900"
+                        }`}
+                      >
+                        {toBengaliDigits(String(u.value).padStart(2, "0"))}
+                      </p>
+                      <p className="mt-1 text-[11px] sm:text-xs font-medium text-slate-500">{u.label}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-6">
+                  <div
+                    className="h-2 w-full overflow-hidden rounded-full bg-slate-100"
+                    role="progressbar"
+                    aria-valuenow={pct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <div
+                      className="h-full rounded-full bg-emerald-500 transition-[width] duration-1000 ease-linear"
+                      style={{ width: `${pct}%` }}
+                    />
                   </div>
-                  <p className="text-xs sm:text-base text-slate-400 font-bold">:</p>
-                  <div className="rounded-lg bg-slate-50 border border-slate-200 px-1.5 py-0.5 shadow-xs">
-                    <p className="text-xs sm:text-base font-bold text-slate-900">
-                      {toBengaliDigits(String(countdown.minutes).padStart(2, "0"))}
-                    </p>
-                  </div>
-                  <p className="text-xs sm:text-base text-slate-400 font-bold">:</p>
-                  <div className="rounded-lg bg-emerald-50 border border-emerald-300 px-1.5 py-0.5 shadow-xs">
-                    <p className="text-xs sm:text-base font-bold text-emerald-700">
-                      {toBengaliDigits(String(countdown.seconds).padStart(2, "0"))}
-                    </p>
+                  <div className="mt-2 flex justify-between text-[11px] sm:text-xs text-slate-500">
+                    <span>
+                      {prayerBengaliNames[prevKey]} {toBengaliDigits(prevT.time)} {prevT.period}
+                    </span>
+                    <span>
+                      {prayerBengaliNames[nextPrayer]} {toBengaliDigits(nextT.time)} {nextT.period}
+                    </span>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Sehri & Iftar Quick Bar */}
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
             <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 sm:p-4 text-center">
               <p className="text-[11px] font-semibold text-slate-500">🌙 সেহরি শেষ</p>
               <p className="mt-1 text-base sm:text-xl font-bold text-slate-900 font-mono">

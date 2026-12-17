@@ -43,6 +43,13 @@ const toBengaliDigits = (value: string | number) =>
     String.fromCharCode(0x09e6 + Number(digit))
   );
 
+/** "17:15" -> "৫:১৫ PM" (Bengali digits). */
+const to12h = (time: string, withPeriod = true) => {
+  const [h, m] = time.split(":").map(Number);
+  const out = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")}`;
+  return toBengaliDigits(withPeriod ? `${out} ${h >= 12 ? "PM" : "AM"}` : out);
+};
+
 const toBengaliDate = (dateString: string) => {
   const months: Record<string, string> = {
     Jan: "জানুয়ারি",
@@ -314,202 +321,161 @@ export function PrayerTimesDisplay({
   return (
     <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
       {/* Next Prayer Hero Section */}
-      <div className="glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 mb-6 sm:mb-8 border border-slate-200/90 shadow-xl shadow-emerald-500/5 relative overflow-hidden bg-white">
-        {/* Ambient Top Light */}
-        <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-40 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Location, Date, Time and Azan Toggle at Top */}
-        <div className="mb-6 sm:mb-8 pb-5 sm:pb-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600">
-              <span className="text-lg">📍</span>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs sm:text-sm font-bold text-slate-900 tracking-wide">{location}</span>
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs text-slate-500 mt-0.5 font-medium">
-                {date && <span>{toBengaliDate(date)}</span>}
-                {currentTime && (
-                  <>
-                    <span>•</span>
-                    <span className="text-emerald-700 font-mono font-bold">{currentTime}</span>
-                  </>
-                )}
-              </div>
-            </div>
+      <section className="rounded-2xl sm:rounded-3xl border border-slate-200 bg-white p-4 sm:p-8 mb-4 sm:mb-6 shadow-sm">
+        {/* Top bar: location/date/clock + azan toggle */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-slate-900">{location}</p>
+            <p className="mt-0.5 truncate text-xs text-slate-500">
+              {date && toBengaliDate(date)}
+              {currentTime && (
+                <>
+                  {" · "}
+                  <span className="font-mono font-semibold text-emerald-700 tabular-nums">{currentTime}</span>
+                </>
+              )}
+            </p>
           </div>
-
-          {/* Azan Toggle Button */}
           <button
+            type="button"
             onClick={toggleAzan}
-            className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl transition-all duration-300 shadow-sm ${
-              azanEnabled
-                ? "bg-emerald-600 border border-emerald-600 text-white shadow-emerald-500/20"
-                : "bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-200"
-            }`}
+            aria-pressed={azanEnabled}
             title={azanEnabled ? "আজান বন্ধ করুন" : "আজান চালু করুন"}
+            className={`flex flex-shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              azanEnabled
+                ? "border-emerald-600 bg-emerald-600 text-white"
+                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+            }`}
           >
-            <span className="text-base sm:text-lg">{azanEnabled ? "🔔" : "🔕"}</span>
-            <span className="text-xs font-semibold">
-              {azanEnabled ? "আজান চালু" : "আজান বন্ধ"}
-            </span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
+              <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+              {!azanEnabled && <path d="M3 3l18 18" />}
+            </svg>
+            {azanEnabled ? "আজান চালু" : "আজান বন্ধ"}
           </button>
         </div>
 
-        {/* Next Prayer Title */}
-        <div className="text-center mb-6 sm:mb-8">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold tracking-wider text-emerald-700 mb-2 sm:mb-3">
-            <span>UPCOMING PRAYER</span>
-            <span>•</span>
-            <span>পরবর্তী নামাজ</span>
-          </div>
-          <h2 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight mt-1">
-            <span className="bg-gradient-to-r from-emerald-700 via-teal-600 to-emerald-800 bg-clip-text text-transparent">
+        {/* Next prayer */}
+        <div className="mt-5 sm:mt-8 flex items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold text-emerald-700">পরবর্তী নামাজ</p>
+            <h2 className="mt-1 text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900">
               {prayerBengaliNames[nextPrayer.prayer.name]}
-            </span>
-          </h2>
-          {JAMAAT_TIMES[nextPrayer.prayer.name] && (() => {
-            const [h, m] = JAMAAT_TIMES[nextPrayer.prayer.name]!.split(":").map(Number);
-            const label = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
-            return (
-              <p className="mt-2 text-sm font-semibold text-emerald-700">
-                জামাত: {toBengaliDigits(label)}
+            </h2>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-slate-500">ওয়াক্ত শুরু</p>
+            <p className="mt-0.5 text-xl sm:text-2xl font-bold font-mono text-slate-900">
+              {to12h(nextPrayer.prayer.time)}
+            </p>
+            {JAMAAT_TIMES[nextPrayer.prayer.name] && (
+              <p className="text-xs font-semibold text-emerald-700">
+                জামাত {to12h(JAMAAT_TIMES[nextPrayer.prayer.name]!)}
               </p>
+            )}
+          </div>
+        </div>
+
+        {/* Countdown */}
+        <div className="mt-4 sm:mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+          {[
+            { value: countdown.hours, label: "ঘণ্টা" },
+            { value: countdown.minutes, label: "মিনিট" },
+            { value: countdown.seconds, label: "সেকেন্ড" },
+          ].map((u, i) => (
+            <div
+              key={u.label}
+              className={`rounded-2xl border py-3 sm:py-5 text-center ${
+                i === 2 ? "border-emerald-200 bg-emerald-50" : "border-slate-200 bg-slate-50"
+              }`}
+            >
+              <p
+                className={`text-3xl sm:text-5xl font-extrabold font-mono tabular-nums ${
+                  i === 2 ? "text-emerald-700" : "text-slate-900"
+                }`}
+              >
+                {toBengaliDigits(String(u.value).padStart(2, "0"))}
+              </p>
+              <p className="mt-1 text-[11px] sm:text-xs font-medium text-slate-500">{u.label}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Today's times strip */}
+        <div className="mt-4 sm:mt-6 grid grid-cols-6 gap-1 rounded-2xl border border-slate-100 bg-slate-50/60 p-1.5">
+          {["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"].map((key) => {
+            const isNext = key === nextPrayer.prayer.name;
+            return (
+              <div
+                key={key}
+                className={`rounded-xl px-0.5 py-2 text-center ${isNext ? "bg-white shadow-sm ring-1 ring-emerald-200" : ""}`}
+              >
+                <p className={`text-[10px] sm:text-xs font-medium ${isNext ? "text-emerald-700" : "text-slate-500"}`}>
+                  {prayerBengaliNames[key]}
+                </p>
+                <p className={`mt-0.5 text-[11px] sm:text-sm font-bold font-mono tabular-nums ${isNext ? "text-emerald-800" : "text-slate-800"}`}>
+                  {to12h(prayerTimes[key], false)}
+                </p>
+              </div>
             );
-          })()}
+          })}
         </div>
 
-        {/* Countdown Timer with Modern Digital Glass Tiles */}
-        <div className="flex justify-center items-center gap-2 sm:gap-4 mb-6 sm:mb-8 text-center">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/90 px-3.5 py-3 sm:px-6 sm:py-4 min-w-[72px] sm:min-w-[100px] shadow-sm">
-            <div className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-slate-900 font-mono">
-              {toBengaliDigits(String(countdown.hours).padStart(2, "0"))}
+        {/* Sehri & Iftar */}
+        <div className="mt-3 sm:mt-4 grid grid-cols-2 gap-2 sm:gap-3">
+          {[
+            { title: "সেহরি শেষ", c: sehriCountdown, at: prayerTimes.Fajr, accent: "text-emerald-700" },
+            { title: "ইফতার", c: iftarCountdown, at: prayerTimes.Maghrib, accent: "text-amber-700" },
+          ].map((card) => (
+            <div key={card.title} className="rounded-2xl border border-slate-200 p-3 sm:p-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className={`text-xs font-semibold ${card.accent}`}>{card.title}</p>
+                <p className="text-[11px] sm:text-xs font-mono text-slate-500">{to12h(card.at)}</p>
+              </div>
+              <p className="mt-1.5 text-lg sm:text-2xl font-extrabold font-mono tabular-nums text-slate-900">
+                {toBengaliDigits(
+                  `${String(card.c.hours).padStart(2, "0")}:${String(card.c.minutes).padStart(2, "0")}:${String(card.c.seconds).padStart(2, "0")}`
+                )}
+              </p>
+              <p className="text-[10px] sm:text-[11px] text-slate-400">বাকি</p>
             </div>
-            <p className="text-slate-500 text-[10px] sm:text-xs font-medium mt-1">ঘণ্টা</p>
-          </div>
-
-          <div className="text-xl sm:text-3xl font-bold text-slate-400 pb-4">:</div>
-
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/90 px-3.5 py-3 sm:px-6 sm:py-4 min-w-[72px] sm:min-w-[100px] shadow-sm">
-            <div className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-slate-900 font-mono">
-              {toBengaliDigits(String(countdown.minutes).padStart(2, "0"))}
-            </div>
-            <p className="text-slate-500 text-[10px] sm:text-xs font-medium mt-1">মিনিট</p>
-          </div>
-
-          <div className="text-xl sm:text-3xl font-bold text-slate-400 pb-4">:</div>
-
-          <div className="rounded-2xl border border-emerald-300 bg-emerald-50 px-3.5 py-3 sm:px-6 sm:py-4 min-w-[72px] sm:min-w-[100px] shadow-sm shadow-emerald-500/10">
-            <div className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-emerald-700 font-mono">
-              {toBengaliDigits(String(countdown.seconds).padStart(2, "0"))}
-            </div>
-            <p className="text-emerald-700 text-[10px] sm:text-xs font-semibold mt-1">সেকেন্ড</p>
-          </div>
+          ))}
         </div>
 
-        {/* Sehri & Iftar Times Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-          {/* Sehri Card */}
-          <div className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 sm:p-5 text-center relative overflow-hidden group hover:border-emerald-400 hover:bg-emerald-50/30 transition-all duration-300 shadow-sm">
-            <div className="flex items-center justify-center gap-2 mb-2">
-              <span className="text-xl">🌙</span>
-              <p className="text-emerald-700 text-xs font-bold tracking-wider">সেহরি শেষ হতে বাকি</p>
-            </div>
-            <div className="flex justify-center items-center gap-1.5 sm:gap-2 my-2 sm:my-3">
-              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono">
-                {toBengaliDigits(String(sehriCountdown.hours).padStart(2, "0"))}
-              </span>
-              <span className="text-lg text-slate-400 font-bold">:</span>
-              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono">
-                {toBengaliDigits(String(sehriCountdown.minutes).padStart(2, "0"))}
-              </span>
-              <span className="text-lg text-slate-400 font-bold">:</span>
-              <span className="text-2xl sm:text-3xl font-extrabold text-emerald-600 font-mono">
-                {toBengaliDigits(String(sehriCountdown.seconds).padStart(2, "0"))}
-              </span>
-            </div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[11px] text-slate-600 border border-slate-200 shadow-2xs">
-              <span>ফজরের ওয়াক্ত শুরু:</span>
-              <span className="text-emerald-700 font-bold">{toBengaliDigits(prayerTimes.Fajr)}</span>
-            </div>
-          </div>
-
-          {/* Iftar Card */}
-          <div className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 sm:p-5 text-center relative overflow-hidden group hover:border-amber-400 hover:bg-amber-50/30 transition-all duration-300 shadow-sm">
-            <div className="flex items-center justify-center gap-2 mb-2">
-              <span className="text-xl">✨</span>
-              <p className="text-amber-700 text-xs font-bold tracking-wider">ইফতারের বাকি</p>
-            </div>
-            <div className="flex justify-center items-center gap-1.5 sm:gap-2 my-2 sm:my-3">
-              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono">
-                {toBengaliDigits(String(iftarCountdown.hours).padStart(2, "0"))}
-              </span>
-              <span className="text-lg text-slate-400 font-bold">:</span>
-              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono">
-                {toBengaliDigits(String(iftarCountdown.minutes).padStart(2, "0"))}
-              </span>
-              <span className="text-lg text-slate-400 font-bold">:</span>
-              <span className="text-2xl sm:text-3xl font-extrabold text-amber-600 font-mono">
-                {toBengaliDigits(String(iftarCountdown.seconds).padStart(2, "0"))}
-              </span>
-            </div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[11px] text-slate-600 border border-slate-200 shadow-2xs">
-              <span>ইফতারের সময় (মাগরিব):</span>
-              <span className="text-amber-700 font-bold">{toBengaliDigits(prayerTimes.Maghrib)}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Quick Links Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 mb-6 sm:mb-8">
-        <Link href="/quran" className="group h-full">
-          <div className="h-full rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm group-hover:border-emerald-500 group-hover:shadow-md group-hover:shadow-emerald-500/10 transition-all duration-300 transform group-hover:-translate-y-0.5">
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 text-2xl group-hover:scale-105 transition-transform">
-                📖
-              </div>
-              <div>
-                <p className="text-slate-900 text-base font-bold group-hover:text-emerald-700 transition-colors">আল-কুরআন</p>
-                <p className="text-xs text-slate-500 mt-0.5">অডিও ও সূরা অনুসন্ধান</p>
-              </div>
-            </div>
-          </div>
+        <Link
+          href="/prayer-time"
+          className="mt-4 block text-center text-sm font-semibold text-emerald-700 hover:text-emerald-800"
+        >
+          পূর্ণ সময়সূচি দেখুন →
         </Link>
+      </section>
 
-        <Link href="/hadith" className="group h-full">
-          <div className="h-full rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm group-hover:border-indigo-500 group-hover:shadow-md group-hover:shadow-indigo-500/10 transition-all duration-300 transform group-hover:-translate-y-0.5">
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 text-2xl group-hover:scale-105 transition-transform">
-                📚
-              </div>
-              <div>
-                <p className="text-slate-900 text-base font-bold group-hover:text-indigo-700 transition-colors">সহীহ হাদিস</p>
-                <p className="text-xs text-slate-500 mt-0.5">বুখারী ও মুসলিম সংকলন</p>
-              </div>
-            </div>
-          </div>
-        </Link>
-
-        <Link href="/dua" className="group h-full">
-          <div className="h-full rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm group-hover:border-amber-500 group-hover:shadow-md group-hover:shadow-amber-500/10 transition-all duration-300 transform group-hover:-translate-y-0.5">
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-700 text-2xl group-hover:scale-105 transition-transform">
-                🙏
-              </div>
-              <div>
-                <p className="text-slate-900 text-base font-bold group-hover:text-amber-700 transition-colors">প্রয়োজনীয় দোয়া</p>
-                <p className="text-xs text-slate-500 mt-0.5">প্রতিদিনের মাসনূন দোয়া</p>
-              </div>
-            </div>
-          </div>
-        </Link>
+      {/* Quick Links */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-4 sm:mb-6">
+        {[
+          { href: "/quran", icon: "📖", title: "আল-কুরআন", sub: "অডিও ও সূরা অনুসন্ধান", tone: "bg-emerald-100 text-emerald-700", hover: "hover:border-emerald-400" },
+          { href: "/hadith", icon: "📚", title: "সহীহ হাদিস", sub: "বুখারী ও মুসলিম সংকলন", tone: "bg-indigo-100 text-indigo-700", hover: "hover:border-indigo-400" },
+          { href: "/dua", icon: "🙏", title: "দোয়া", sub: "প্রতিদিনের মাসনূন দোয়া", tone: "bg-amber-100 text-amber-700", hover: "hover:border-amber-400" },
+        ].map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            className={`flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-center transition sm:flex-row sm:gap-3.5 sm:p-5 sm:text-left ${l.hover}`}
+          >
+            <span className={`flex h-10 w-10 sm:h-12 sm:w-12 flex-shrink-0 items-center justify-center rounded-xl text-xl sm:text-2xl ${l.tone}`}>
+              {l.icon}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm sm:text-base font-bold text-slate-900">{l.title}</span>
+              <span className="hidden sm:block text-xs text-slate-500 mt-0.5">{l.sub}</span>
+            </span>
+          </Link>
+        ))}
       </div>
 
       {/* Quote / Ayat of the Day */}
-      <div className="glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-slate-200/90 shadow-xl bg-white relative overflow-hidden">
+      <div className="rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-slate-200 shadow-sm bg-white relative overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <button
