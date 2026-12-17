@@ -1,3 +1,5 @@
+import { getDhakaNow } from "@/utils/dhakaTime";
+
 interface Prayer {
   name: string;
   time: string;
@@ -25,9 +27,8 @@ const prayerOrder: Prayer[] = [
 export function getNextPrayer(
   prayerTimes: Record<string, string>
 ): NextPrayer | null {
-  const now = new Date();
-  const currentTimeInMinutes =
-    now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  // Prayer times are Bangladesh times, so compare against Bangladesh "now".
+  const currentTimeInMinutes = getDhakaNow().totalMinutes;
 
   let nextPrayer: Prayer | null = null;
   let minTimeDiff = Infinity;

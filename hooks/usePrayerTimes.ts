@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import axios from "axios";
+import { getDhakaNow } from "@/utils/dhakaTime";
 
 interface PrayerTimes {
   [key: string]: string;
@@ -81,6 +82,16 @@ export function usePrayerTimes(
   const [error, setError] = useState<string | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [timeZone, setTimeZone] = useState<string | null>(null);
+  const [dhakaDate, setDhakaDate] = useState(() => getDhakaNow().isoDate);
+
+  // Refetch after midnight in Bangladesh so an open tab shows the new day's times.
+  useEffect(() => {
+    const id = setInterval(() => {
+      const today = getDhakaNow().isoDate;
+      setDhakaDate((prev) => (prev === today ? prev : today));
+    }, 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (!latitude || !longitude) {
@@ -94,7 +105,16 @@ export function usePrayerTimes(
 
         const response = await axios.get<UmmahPrayerResponse>(
           "https://ummahapi.com/api/prayer-times",
-          { params: { lat: latitude, lng: longitude } }
+          {
+            // Islamic Foundation Bangladesh uses the Karachi method with Hanafi Asr.
+            params: {
+              lat: latitude,
+              lng: longitude,
+              method: "Karachi",
+              madhab: "Hanafi",
+              date: dhakaDate,
+            },
+          }
         );
 
         if (response.data.success) {
@@ -125,7 +145,7 @@ export function usePrayerTimes(
     };
 
     fetchPrayerTimes();
-  }, [latitude, longitude]);
+  }, [latitude, longitude, dhakaDate]);
 
   return { prayerTimes, loading, error, date, timeZone };
 }

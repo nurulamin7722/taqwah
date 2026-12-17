@@ -1,5 +1,7 @@
 "use client";
 
+import { getDhakaNow, getDhakaDayOfYear } from "@/utils/dhakaTime";
+
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { formatTime, getNextPrayer } from "@/utils/prayerUtils";
@@ -119,31 +121,7 @@ const hadithOfTheDay = [
   },
 ];
 
-const getDayOfYear = (date: Date) => {
-  const start = new Date(date.getFullYear(), 0, 0);
-  const diff = date.getTime() - start.getTime();
-  return Math.floor(diff / (1000 * 60 * 60 * 24));
-};
-
-const getCurrentTimeInMinutes = (timeZone?: string | null) => {
-  const now = new Date();
-  if (!timeZone) {
-    return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
-  }
-
-  const parts = new Intl.DateTimeFormat("en-US", {
-    hour12: false,
-    timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(now);
-
-  const getPart = (type: string) =>
-    Number(parts.find((part) => part.type === type)?.value ?? "0");
-
-  return getPart("hour") * 60 + getPart("minute") + getPart("second") / 60;
-};
+const getCurrentTimeInMinutes = () => getDhakaNow().totalMinutes;
 
 export function PrayerTimesDisplay({
   prayerTimes,
@@ -173,10 +151,10 @@ export function PrayerTimesDisplay({
   // Update current time
   useEffect(() => {
     const updateCurrentTime = () => {
-      const now = new Date();
-      const hours = String(now.getHours()).padStart(2, "0");
-      const minutes = String(now.getMinutes()).padStart(2, "0");
-      const seconds = String(now.getSeconds()).padStart(2, "0");
+      const now = getDhakaNow();
+      const hours = String(now.hours).padStart(2, "0");
+      const minutes = String(now.minutes).padStart(2, "0");
+      const seconds = String(now.seconds).padStart(2, "0");
       const bengaliTime = `${toBengaliDigits(hours)}:${toBengaliDigits(minutes)}:${toBengaliDigits(seconds)}`;
       setCurrentTime(bengaliTime);
     };
@@ -198,10 +176,7 @@ export function PrayerTimesDisplay({
     if (!azanEnabled || !prayerTimes) return;
 
     const checkAzanTime = () => {
-      const now = new Date();
-      const currentHour = now.getHours();
-      const currentMinute = now.getMinutes();
-      const currentTime = `${String(currentHour).padStart(2, "0")}:${String(currentMinute).padStart(2, "0")}`;
+      const currentTime = getDhakaNow().hhmm;
 
       const prayerNames = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 
@@ -239,7 +214,7 @@ export function PrayerTimesDisplay({
     return () => clearInterval(interval);
   }, [azanEnabled, prayerTimes, lastPlayedPrayer]);
 
-  const todayIndex = getDayOfYear(new Date());
+  const todayIndex = getDhakaDayOfYear();
   const ayatIndex = (todayIndex + quoteOffset) % ayatOfTheDay.length;
   const hadithIndex = (todayIndex + quoteOffset) % hadithOfTheDay.length;
   const ayat = ayatOfTheDay[ayatIndex];
@@ -249,7 +224,7 @@ export function PrayerTimesDisplay({
     if (!prayerTimes) return;
 
     const updateTimers = () => {
-      const currentTimeInMinutes = getCurrentTimeInMinutes(timeZone);
+      const currentTimeInMinutes = getCurrentTimeInMinutes();
 
       // Main prayer countdown
       const next = getNextPrayer(prayerTimes);

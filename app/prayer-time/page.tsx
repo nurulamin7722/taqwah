@@ -1,5 +1,7 @@
 "use client";
 
+import { getDhakaNow } from "@/utils/dhakaTime";
+
 import { useEffect, useState } from "react";
 import { usePrayerTimes } from "@/hooks/usePrayerTimes";
 import { ErrorDisplay } from "@/components/LoadingError";
@@ -60,32 +62,13 @@ const parseTimeToMinutes = (time: string) => {
   return hours * 60 + minutes;
 };
 
-const getCurrentTimeInMinutes = (timeZone?: string | null) => {
-  const now = new Date();
-  if (!timeZone) {
-    return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
-  }
-
-  const parts = new Intl.DateTimeFormat("en-US", {
-    hour12: false,
-    timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(now);
-
-  const getPart = (type: string) =>
-    Number(parts.find((part) => part.type === type)?.value ?? "0");
-
-  return getPart("hour") * 60 + getPart("minute") + getPart("second") / 60;
-};
+const getCurrentTimeInMinutes = () => getDhakaNow().totalMinutes;
 
 export default function NamazerSomoyPage() {
   const {
     prayerTimes,
     loading: prayerLoading,
     error: prayerError,
-    timeZone,
   } = usePrayerTimes(
     BANGLADESH_COORDINATES.latitude,
     BANGLADESH_COORDINATES.longitude
@@ -99,7 +82,7 @@ export default function NamazerSomoyPage() {
     if (!prayerTimes) return;
 
     const updateCountdown = () => {
-      const currentMinutes = getCurrentTimeInMinutes(timeZone);
+      const currentMinutes = getCurrentTimeInMinutes();
       const timesInMinutes = prayerOrder.map((key) =>
         parseTimeToMinutes(prayerTimes[key])
       );
@@ -130,7 +113,7 @@ export default function NamazerSomoyPage() {
     const interval = setInterval(updateCountdown, 1000);
 
     return () => clearInterval(interval);
-  }, [prayerTimes, timeZone]);
+  }, [prayerTimes]);
 
   if (prayerError) {
     return <ErrorDisplay error={prayerError} />;
